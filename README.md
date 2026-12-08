@@ -22,7 +22,7 @@ cd ~/.dotfiles
 ./bootstrap brew
 ```
 
-`./bootstrap install` symlinks all packages into `~/`. `./bootstrap brew` then installs the formulae and casks from the stowed `~/Brewfile`.
+`./bootstrap install` symlinks all packages into `~/`. `./bootstrap brew` then installs the formulae and casks from `brew/Brewfile`.
 
 ## Packages
 
@@ -103,7 +103,7 @@ mv ~/.config/newpkg/config.toml newpkg/.config/newpkg/
 | `./bootstrap install`   | Symlink all packages to `~/`                        |
 | `./bootstrap uninstall` | Remove all symlinks                                 |
 | `./bootstrap restow`    | Re-symlink after adding or removing files           |
-| `./bootstrap brew`      | Install Homebrew packages from `~/Brewfile`         |
+| `./bootstrap brew`      | Install Homebrew packages from `brew/Brewfile`      |
 | `./bootstrap brew-dump` | Overwrite the Brewfile with installed packages      |
 | `./bootstrap update`    | Pull latest dotfiles and restow                     |
 | `./bootstrap help`      | List commands (default when run without arguments)  |
