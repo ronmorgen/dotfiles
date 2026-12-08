@@ -103,7 +103,6 @@ mv ~/.config/newpkg/config.toml newpkg/.config/newpkg/
 | `./bootstrap install`   | Symlink all packages to `~/`                        |
 | `./bootstrap uninstall` | Remove all symlinks                                 |
 | `./bootstrap restow`    | Re-symlink after adding or removing files           |
-| `./bootstrap check`     | Syntax-check shell files, validate JSON             |
 | `./bootstrap brew`      | Install Homebrew packages from `~/Brewfile`         |
 | `./bootstrap update`    | Pull latest dotfiles and restow                     |
 | `./bootstrap help`      | List commands (default when run without arguments)  |

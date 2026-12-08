@@ -18,9 +18,6 @@ PACKAGES=(zsh git atuin ghostty lazygit starship tmux vim vscode claude sesh ski
 # Commands the bootstrap needs on PATH before it can run.
 DEPENDENCIES=(git brew zsh stow)
 
-# Extra commands needed only by the check command.
-CHECK_DEPENDENCIES=(shellcheck jq)
-
 # ------------------------------------------------------------------------------
 # Logging and other utils
 # ------------------------------------------------------------------------------
@@ -64,7 +61,6 @@ Commands:
   install     Symlink all packages into ~/
   uninstall   Remove all package symlinks
   restow      Re-symlink after adding or removing files
-  check       Syntax-check shell files, validate JSON
   brew        Install Homebrew packages from ~/Brewfile
   update      Pull latest dotfiles and restow
   help        Show this help (default)
@@ -148,30 +144,6 @@ cmd_restow() {
   stow_packages -R
 }
 
-cmd_check() {
-  check_dependencies "${CHECK_DEPENDENCIES[@]}"
-  local f
-
-  info "Checking zsh syntax"
-  for f in zsh/.zshenv zsh/.zprofile zsh/.zshrc zsh/.config/zsh/*.zsh; do
-    zsh -n "$f" || die "zsh syntax error: $f"
-  done
-
-  info "Checking bash scripts"
-  for f in .macos bootstrap; do
-    bash -n "$f" || die "bash syntax error: $f"
-    shellcheck "$f" || die "shellcheck failed: $f"
-  done
-
-  # VS Code user files are JSONC (comments allowed), so they are excluded from jq validation.
-  info "Validating JSON"
-  while IFS= read -r f; do
-    jq empty "$f" || die "invalid JSON: $f"
-  done < <(git ls-files '*.json' ':!:vscode/*' ':!:skillshare/*')
-
-  success "check: OK"
-}
-
 cmd_brew() {
   info "Installing Homebrew packages"
   run brew bundle install --file="${HOME}/Brewfile"
@@ -193,7 +165,7 @@ main() {
 
   case "$COMMAND" in
     help) usage; return 0 ;;
-    install | uninstall | restow | check | brew | update) ;;
+    install | uninstall | restow | brew | update) ;;
     *) usage >&2; die "Unknown command: ${COMMAND}" ;;
   esac
 
