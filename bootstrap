@@ -18,6 +18,9 @@ PACKAGES=(zsh git atuin ghostty lazygit starship tmux vim vscode claude sesh ski
 # Commands the bootstrap needs on PATH before it can run.
 DEPENDENCIES=(git brew zsh stow)
 
+# Brewfile in the repo; stowed to ~/Brewfile by the brew package.
+BREWFILE="${DOTFILES_DIR}/brew/Brewfile"
+
 # ------------------------------------------------------------------------------
 # Logging and other utils
 # ------------------------------------------------------------------------------
@@ -62,6 +65,7 @@ Commands:
   uninstall   Remove all package symlinks
   restow      Re-symlink after adding or removing files
   brew        Install Homebrew packages from ~/Brewfile
+  brew-dump   Overwrite the Brewfile with the installed taps, formulae and casks
   update      Pull latest dotfiles and restow
   help        Show this help (default)
 
@@ -149,6 +153,27 @@ cmd_brew() {
   run brew bundle install --file="${HOME}/Brewfile"
 }
 
+# Write to the file in the repo rather than the ~/Brewfile symlink. Other
+# package managers (VS Code, Go, Cargo, uv, npm, Mac App Store) are left out.
+cmd_brew_dump() {
+  info "Exporting Homebrew packages to ${BREWFILE}"
+  run brew bundle dump --force --file="$BREWFILE" \
+    --no-vscode --no-go --no-cargo --no-uv --no-npm --no-mas
+  if [[ "$DRY_RUN" != true ]]; then
+    format_brewfile "$BREWFILE"
+  fi
+}
+
+# Move each description comment brew writes above an entry to the end of that
+# entry's line.
+format_brewfile() {
+  local file="$1" formatted
+  formatted="$(awk 'NF == 0 { next }
+    /^#/ { note = $0; sub(/^#[ \t]*/, "", note); next }
+    { print (note == "" ? $0 : $0 " # " note); note = "" }' "$file")"
+  printf '%s\n' "$formatted" >"$file"
+}
+
 cmd_update() {
   info "Pulling latest dotfiles"
   run git pull --rebase
@@ -165,13 +190,13 @@ main() {
 
   case "$COMMAND" in
     help) usage; return 0 ;;
-    install | uninstall | restow | brew | update) ;;
+    install | uninstall | restow | brew | brew-dump | update) ;;
     *) usage >&2; die "Unknown command: ${COMMAND}" ;;
   esac
 
   check_dependencies "${DEPENDENCIES[@]}"
   cd "$DOTFILES_DIR"
-  "cmd_${COMMAND}"
+  "cmd_${COMMAND//-/_}"
   success "Done"
 }
 
