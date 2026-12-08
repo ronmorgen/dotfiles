@@ -9,6 +9,3 @@ tab_width   = 8
 [*.zsh]
 indent_style = space
 indent_size = 4
-
-[Makefile]
-indent_style = tab
