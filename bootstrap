@@ -1,39 +1,72 @@
 #!/usr/bin/env bash
+#
+# Manage these dotfiles: symlink the stow packages into $HOME and keep the
+# Homebrew packages in sync with brew/Brewfile.
+#
+# Examples:
+#   ./bootstrap install       Symlink every package into ~/
+#   ./bootstrap install -n    Preview the symlinks and report conflicts
+#   ./bootstrap brew-dump     Export installed Homebrew packages to the Brewfile
+#
+# Run ./bootstrap help for every command and option.
 
 set -euo pipefail
 
 # ------------------------------------------------------------------------------
-# Settings
+# Configuration
+# ------------------------------------------------------------------------------
+
+# Stow packages: top-level directories whose trees mirror $HOME.
+PACKAGES=(
+  zsh
+  git
+  atuin
+  ghostty
+  lazygit
+  starship
+  tmux
+  vim
+  vscode
+  claude
+  sesh
+  skillshare
+  brew
+)
+
+# Commands that must be on PATH before any command runs.
+DEPENDENCIES=(git brew zsh stow)
+
+# Package managers that brew-dump leaves out of the Brewfile. VS Code
+# extensions are tracked in the vscode package instead.
+BREW_DUMP_EXCLUDE=(--no-vscode --no-go --no-cargo --no-uv --no-npm --no-mas)
+
+# ------------------------------------------------------------------------------
+# Runtime state
 # ------------------------------------------------------------------------------
 
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPT_NAME="$(basename "${BASH_SOURCE[0]}")"
+
+# Brewfile in the repo; the brew package stows it to ~/Brewfile.
+BREWFILE="${DOTFILES_DIR}/brew/Brewfile"
+
+# Set by parse_args.
 COMMAND=help
 DRY_RUN=false
 VERBOSE=false
-
-# Stow packages: top-level directories whose trees mirror $HOME.
-PACKAGES=(zsh git atuin ghostty lazygit starship tmux vim vscode claude sesh skillshare brew)
-
-# Commands the bootstrap needs on PATH before it can run.
-DEPENDENCIES=(git brew zsh stow)
-
-# Brewfile in the repo; stowed to ~/Brewfile by the brew package.
-BREWFILE="${DOTFILES_DIR}/brew/Brewfile"
 
 # ------------------------------------------------------------------------------
 # Logging and other utils
 # ------------------------------------------------------------------------------
 
 if [[ -t 1 ]]; then
-  BLUE=$'\033[34m' GREEN=$'\033[32m' YELLOW=$'\033[33m' RED=$'\033[31m' RESET=$'\033[0m'
+  BLUE=$'\033[34m' GREEN=$'\033[32m' RED=$'\033[31m' RESET=$'\033[0m'
 else
-  BLUE='' GREEN='' YELLOW='' RED='' RESET=''
+  BLUE='' GREEN='' RED='' RESET=''
 fi
 
 info()    { printf '%s==>%s %s\n' "$BLUE" "$RESET" "$*"; }
 success() { printf '%s==>%s %s\n' "$GREEN" "$RESET" "$*"; }
-warn()    { printf '%sWarning:%s %s\n' "$YELLOW" "$RESET" "$*" >&2; }
 error()   { printf '%sError:%s %s\n' "$RED" "$RESET" "$*" >&2; }
 debug()   { if [[ "$VERBOSE" == true ]]; then printf '[debug] %s\n' "$*" >&2; fi; }
 die()     { error "$*"; exit 1; }
@@ -64,7 +97,7 @@ Commands:
   install     Symlink all packages into ~/
   uninstall   Remove all package symlinks
   restow      Re-symlink after adding or removing files
-  brew        Install Homebrew packages from ~/Brewfile
+  brew        Install Homebrew packages from the Brewfile
   brew-dump   Overwrite the Brewfile with the installed taps, formulae and casks
   update      Pull latest dotfiles and restow
   help        Show this help (default)
@@ -120,7 +153,7 @@ check_dependencies() {
 }
 
 # ------------------------------------------------------------------------------
-# Commands
+# Stow commands
 # ------------------------------------------------------------------------------
 
 # Run stow on every package with the given flags; --dry-run adds stow's -n.
@@ -148,36 +181,43 @@ cmd_restow() {
   stow_packages -R
 }
 
-cmd_brew() {
-  info "Installing Homebrew packages"
-  run brew bundle install --file="${HOME}/Brewfile"
-}
-
-# Write to the file in the repo rather than the ~/Brewfile symlink. Other
-# package managers (VS Code, Go, Cargo, uv, npm, Mac App Store) are left out.
-cmd_brew_dump() {
-  info "Exporting Homebrew packages to ${BREWFILE}"
-  run brew bundle dump --force --file="$BREWFILE" \
-    --no-vscode --no-go --no-cargo --no-uv --no-npm --no-mas
-  if [[ "$DRY_RUN" != true ]]; then
-    format_brewfile "$BREWFILE"
-  fi
-}
-
-# Move each description comment brew writes above an entry to the end of that
-# entry's line.
-format_brewfile() {
-  local file="$1" formatted
-  formatted="$(awk 'NF == 0 { next }
-    /^#/ { note = $0; sub(/^#[ \t]*/, "", note); next }
-    { print (note == "" ? $0 : $0 " # " note); note = "" }' "$file")"
-  printf '%s\n' "$formatted" >"$file"
-}
-
 cmd_update() {
   info "Pulling latest dotfiles"
   run git pull --rebase
   cmd_restow
+}
+
+# ------------------------------------------------------------------------------
+# Homebrew commands
+# ------------------------------------------------------------------------------
+
+cmd_brew() {
+  info "Installing Homebrew packages"
+  run brew bundle install --file="$BREWFILE"
+}
+
+# Move the description comment brew writes above each entry to the end of that
+# entry's line, so every entry is one line.
+format_brewfile() {
+  local file="$1" formatted
+  formatted="$(awk '
+    # Drop blank lines.
+    NF == 0 { next }
+    # Hold a comment line as the note for the next entry.
+    /^#/ { note = $0; sub(/^#[ \t]*/, "", note); next }
+    # Print the entry with its note, if any, appended.
+    { print (note == "" ? $0 : $0 " # " note); note = "" }
+  ' "$file")"
+  printf '%s\n' "$formatted" >"$file"
+}
+
+# Write to the repo file rather than through the ~/Brewfile symlink.
+cmd_brew_dump() {
+  info "Exporting Homebrew packages to ${BREWFILE}"
+  run brew bundle dump --force --file="$BREWFILE" "${BREW_DUMP_EXCLUDE[@]}"
+  if [[ "$DRY_RUN" != true ]]; then
+    format_brewfile "$BREWFILE"
+  fi
 }
 
 # ------------------------------------------------------------------------------
@@ -188,15 +228,25 @@ main() {
   parse_args "$@"
   debug "command=${COMMAND} dry-run=${DRY_RUN} verbose=${VERBOSE}"
 
+  if [[ "$COMMAND" == help ]]; then
+    usage
+    return 0
+  fi
+
+  local handler
   case "$COMMAND" in
-    help) usage; return 0 ;;
-    install | uninstall | restow | brew | brew-dump | update) ;;
+    install)   handler=cmd_install ;;
+    uninstall) handler=cmd_uninstall ;;
+    restow)    handler=cmd_restow ;;
+    update)    handler=cmd_update ;;
+    brew)      handler=cmd_brew ;;
+    brew-dump) handler=cmd_brew_dump ;;
     *) usage >&2; die "Unknown command: ${COMMAND}" ;;
   esac
 
   check_dependencies "${DEPENDENCIES[@]}"
   cd "$DOTFILES_DIR"
-  "cmd_${COMMAND//-/_}"
+  "$handler"
   success "Done"
 }
 
