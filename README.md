@@ -104,6 +104,7 @@ mv ~/.config/newpkg/config.toml newpkg/.config/newpkg/
 | `./bootstrap uninstall` | Remove all symlinks                                 |
 | `./bootstrap restow`    | Re-symlink after adding or removing files           |
 | `./bootstrap brew`      | Install Homebrew packages from `~/Brewfile`         |
+| `./bootstrap brew-dump` | Overwrite the Brewfile with installed packages      |
 | `./bootstrap update`    | Pull latest dotfiles and restow                     |
 | `./bootstrap help`      | List commands (default when run without arguments)  |
 
