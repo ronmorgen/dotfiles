@@ -1,0 +1,206 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# ------------------------------------------------------------------------------
+# Settings
+# ------------------------------------------------------------------------------
+
+DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_NAME="$(basename "${BASH_SOURCE[0]}")"
+COMMAND=help
+DRY_RUN=false
+VERBOSE=false
+
+# Stow packages: top-level directories whose trees mirror $HOME.
+PACKAGES=(zsh git atuin ghostty lazygit starship tmux vim vscode claude sesh skillshare brew)
+
+# Commands the bootstrap needs on PATH before it can run.
+DEPENDENCIES=(git brew zsh stow)
+
+# Extra commands needed only by the check command.
+CHECK_DEPENDENCIES=(shellcheck jq)
+
+# ------------------------------------------------------------------------------
+# Logging and other utils
+# ------------------------------------------------------------------------------
+
+if [[ -t 1 ]]; then
+  BLUE=$'\033[34m' GREEN=$'\033[32m' YELLOW=$'\033[33m' RED=$'\033[31m' RESET=$'\033[0m'
+else
+  BLUE='' GREEN='' YELLOW='' RED='' RESET=''
+fi
+
+info()    { printf '%s==>%s %s\n' "$BLUE" "$RESET" "$*"; }
+success() { printf '%s==>%s %s\n' "$GREEN" "$RESET" "$*"; }
+warn()    { printf '%sWarning:%s %s\n' "$YELLOW" "$RESET" "$*" >&2; }
+error()   { printf '%sError:%s %s\n' "$RED" "$RESET" "$*" >&2; }
+debug()   { if [[ "$VERBOSE" == true ]]; then printf '[debug] %s\n' "$*" >&2; fi; }
+die()     { error "$*"; exit 1; }
+
+command_exists() { command -v "$1" >/dev/null 2>&1; }
+
+# Run a command, or only print it when --dry-run is set.
+run() {
+  if [[ "$DRY_RUN" == true ]]; then
+    printf '[dry-run] %s\n' "$*"
+  else
+    debug "running: $*"
+    "$@"
+  fi
+}
+
+# ------------------------------------------------------------------------------
+# Arguments
+# ------------------------------------------------------------------------------
+
+usage() {
+  cat <<EOF
+Usage: ${SCRIPT_NAME} [options] <command>
+
+Manage the dotfiles in ${DOTFILES_DIR}.
+
+Commands:
+  install     Symlink all packages into ~/
+  uninstall   Remove all package symlinks
+  restow      Re-symlink after adding or removing files
+  check       Syntax-check shell files, validate JSON
+  brew        Install Homebrew packages from ~/Brewfile
+  update      Pull latest dotfiles and restow
+  help        Show this help (default)
+
+Options:
+  -n, --dry-run   Preview without applying (stow -n; other commands are printed)
+  -v, --verbose   Print debug output
+  -h, --help      Show this help and exit
+EOF
+}
+
+parse_args() {
+  local command_set=false
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      -n | --dry-run) DRY_RUN=true ;;
+      -v | --verbose) VERBOSE=true ;;
+      -h | --help) usage; exit 0 ;;
+      -*) usage >&2; die "Unknown option: $1" ;;
+      *)
+        if [[ "$command_set" == true ]]; then
+          usage >&2
+          die "Unexpected argument: $1"
+        fi
+        COMMAND="$1"
+        command_set=true
+        ;;
+    esac
+    shift
+  done
+}
+
+# ------------------------------------------------------------------------------
+# Dependencies
+# ------------------------------------------------------------------------------
+
+# Report every missing command among the arguments, then exit if any are missing.
+check_dependencies() {
+  info "Checking dependencies"
+  local missing=() dep
+  for dep in "$@"; do
+    if command_exists "$dep"; then
+      debug "found ${dep}: $(command -v "$dep")"
+    else
+      error "Missing dependency: ${dep}"
+      missing+=("$dep")
+    fi
+  done
+  if [[ ${#missing[@]} -gt 0 ]]; then
+    die "Install the missing dependencies and rerun: ${missing[*]}"
+  fi
+  success "All dependencies found"
+}
+
+# ------------------------------------------------------------------------------
+# Commands
+# ------------------------------------------------------------------------------
+
+# Run stow on every package with the given flags; --dry-run adds stow's -n.
+stow_packages() {
+  local flags=(-v "$@")
+  if [[ "$DRY_RUN" == true ]]; then
+    flags+=(-n)
+  fi
+  debug "running: stow ${flags[*]} ${PACKAGES[*]}"
+  stow "${flags[@]}" "${PACKAGES[@]}"
+}
+
+cmd_install() {
+  info "Stowing packages"
+  stow_packages
+}
+
+cmd_uninstall() {
+  info "Unstowing packages"
+  stow_packages -D
+}
+
+cmd_restow() {
+  info "Restowing packages"
+  stow_packages -R
+}
+
+cmd_check() {
+  check_dependencies "${CHECK_DEPENDENCIES[@]}"
+  local f
+
+  info "Checking zsh syntax"
+  for f in zsh/.zshenv zsh/.zprofile zsh/.zshrc zsh/.config/zsh/*.zsh; do
+    zsh -n "$f" || die "zsh syntax error: $f"
+  done
+
+  info "Checking bash scripts"
+  for f in .macos bootstrap; do
+    bash -n "$f" || die "bash syntax error: $f"
+    shellcheck "$f" || die "shellcheck failed: $f"
+  done
+
+  # VS Code user files are JSONC (comments allowed), so they are excluded from jq validation.
+  info "Validating JSON"
+  while IFS= read -r f; do
+    jq empty "$f" || die "invalid JSON: $f"
+  done < <(git ls-files '*.json' ':!:vscode/*' ':!:skillshare/*')
+
+  success "check: OK"
+}
+
+cmd_brew() {
+  info "Installing Homebrew packages"
+  run brew bundle install --file="${HOME}/Brewfile"
+}
+
+cmd_update() {
+  info "Pulling latest dotfiles"
+  run git pull --rebase
+  cmd_restow
+}
+
+# ------------------------------------------------------------------------------
+# Main entry point
+# ------------------------------------------------------------------------------
+
+main() {
+  parse_args "$@"
+  debug "command=${COMMAND} dry-run=${DRY_RUN} verbose=${VERBOSE}"
+
+  case "$COMMAND" in
+    help) usage; return 0 ;;
+    install | uninstall | restow | check | brew | update) ;;
+    *) usage >&2; die "Unknown command: ${COMMAND}" ;;
+  esac
+
+  check_dependencies "${DEPENDENCIES[@]}"
+  cd "$DOTFILES_DIR"
+  "cmd_${COMMAND}"
+  success "Done"
+}
+
+main "$@"
