@@ -2,13 +2,6 @@ tap "dbt-labs/dbt-cli", trusted: true
 tap "go-task/tap", trusted: true
 tap "hashicorp/tap", trusted: true
 tap "joshmedeski/sesh", trusted: true
-brew "freetype" # Software library to render fonts
-brew "glib" # Core application library for C
-brew "libx11" # X.Org: Core X11 protocol client library
-brew "libxext" # X.Org: Library for common extensions to the X11 protocol
-brew "cairo" # Vector graphics library with cross-device output support
-brew "harfbuzz" # OpenType text shaping engine
-brew "apache-spark" # Engine for large-scale data processing
 brew "atuin", restart_service: :changed # Improved shell history for zsh, bash, fish and nushell
 brew "autoconf" # Automatic configure script builder
 brew "automake" # Tool for generating GNU Standards-compliant Makefiles
@@ -18,6 +11,11 @@ brew "bash-completion" # Programmable completion for Bash 3.2
 brew "bat" # Clone of cat(1) with syntax highlighting and Git integration
 brew "biome" # Toolchain of the web
 brew "black" # Python code formatter
+brew "freetype" # Software library to render fonts
+brew "glib" # Core application library for C
+brew "libx11" # X.Org: Core X11 protocol client library
+brew "libxext" # X.Org: Library for common extensions to the X11 protocol
+brew "cairo" # Vector graphics library with cross-device output support
 brew "unixodbc" # ODBC 3 connectivity for UNIX
 brew "freetds" # Libraries to talk to Microsoft SQL Server and Sybase databases
 brew "php" # General-purpose scripting language
@@ -37,16 +35,13 @@ brew "git" # Distributed revision control system
 brew "git-delta" # Syntax-highlighting pager for git and diff output
 brew "git-gui" # Tcl/Tk UI for the git revision control system
 brew "gtk-doc" # GTK+ documentation tool
-brew "gum" # Tool for glamorous shell scripts
+brew "harfbuzz" # OpenType text shaping engine
 brew "helix" # Post-modern modal text editor
-brew "helm" # Kubernetes package manager
 brew "herdr" # Agent multiplexer that lives in your terminal
 brew "htop" # Improved top (interactive process viewer)
 brew "imagemagick" # Tools and libraries to manipulate images in select formats
 brew "inetutils" # GNU utilities for networking
 brew "jq" # Lightweight and flexible command-line JSON processor
-brew "just" # Handy way to save and run project-specific commands
-brew "kubernetes-cli" # Kubernetes command-line interface
 brew "lazygit" # Simple terminal UI for git commands
 brew "libxfixes" # X.Org: Header files for the XFIXES extension
 brew "libxi" # X.Org: Library for the X Input Extension
@@ -56,25 +51,18 @@ brew "markdownlint-cli" # CLI for Node.js style checker and lint tool for Markdo
 brew "markdownlint-cli2" # Fast, flexible, config-based cli for linting Markdown/CommonMark files
 brew "marksman" # Language Server Protocol for Markdown
 brew "meson" # Fast and user friendly build system
-brew "micro" # Modern and intuitive terminal-based text editor
-brew "minikube" # Run a Kubernetes cluster locally
 brew "msedit" # Simple text editor with clickable interface
 brew "mysql" # Open source relational database management system
-brew "nushell" # Modern shell for the GitHub era
 brew "pkgconf" # Package compiler and linker metadata toolkit
-brew "podman" # Tool for managing OCI containers and pods
 brew "poppler" # PDF rendering library (based on the xpdf-3.0 code base)
-brew "redis" # Persistent key-value database, with built-in net interface
 brew "resvg" # SVG rendering tool and library
 brew "ripgrep" # Search tool like grep and The Silver Searcher
 brew "ruff" # Extremely fast Python linter, written in Rust
-brew "scooter" # Interactive find and replace in the terminal
 brew "sesh" # Smart session manager for the terminal
 brew "sevenzip" # 7-Zip is a file archiver with a high compression ratio
 brew "shellcheck" # Static analysis and lint tool, for (ba)sh scripts
 brew "shfmt" # Autoformat shell script source code
 brew "skillshare" # Sync skills across AI CLI tools
-brew "snowflake-cli" # CLI for snowflake
 brew "sqlfluff" # SQL linter and auto-formatter for Humans
 brew "starship" # Cross-shell prompt for astronauts
 brew "stow" # Organize software neatly under a single directory tree (e.g. /usr/local)
@@ -82,7 +70,6 @@ brew "stylua" # Opinionated Lua code formatter
 brew "taplo" # TOML toolkit written in Rust
 brew "tlrc" # Official tldr client written in Rust
 brew "tmux" # Terminal multiplexer
-brew "tmuxp" # Tmux session manager. Built on libtmux
 brew "tree" # Display directories as trees (with optional color/HTML output)
 brew "uv" # Extremely fast Python package installer and resolver, written in Rust
 brew "vale" # Syntax-aware linter for prose
