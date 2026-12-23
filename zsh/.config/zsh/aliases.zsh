@@ -35,7 +35,6 @@ alias r="exec ${SHELL} -l"
 alias c="clear && printf '\e[3J'"
 
 # dbt
-alias dbtc="${HOMEBREW_PREFIX}/bin/dbt"
 alias dbtf="${HOME}/.local/bin/dbt"
 
 # brew
@@ -65,6 +64,3 @@ alias uvv='uv venv'
 # sqlfluff
 alias sqff='git diff --name-only --diff-filter=AM --relative | grep "\.sql$" | xargs -r uv run sqlfluff fix'
 alias sqfl='git diff --name-only --diff-filter=AM --relative | grep "\.sql$" | xargs -r uv run sqlfluff lint'
-
-# snowsql
-alias snowsql=/Applications/SnowSQL.app/Contents/MacOS/snowsql
